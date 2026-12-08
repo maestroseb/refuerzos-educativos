@@ -265,6 +265,18 @@ function pintarSesion() {
     }).join('');
     semana += '<div class="sem-col">' + col + '</div>';
   }
+  // En móvil no caben cinco columnas de tramos: se ve la semana arriba y,
+  // debajo, los tramos del día elegido a todo lo ancho (uno por línea).
+  const fFut = f.fecha > hoy, fFrs = franjasDe(S.actor, f.fecha);
+  const listaDia = enCurso(f.fecha) || fFut ? tLect.map(t => {
+    const fr = fFrs.find(x => x.tramo_id === t.id), regs = registrosDe(S.actor, f.fecha, t.id);
+    const empezado = f.fecha < hoy || (f.fecha === hoy && minutos(t.hora_inicio) <= ahora);
+    const estT = regs.length ? 'ok' : fr && empezado ? 'pend' : '';
+    const esAhora = f.fecha === hoy && minutos(t.hora_inicio) <= ahora && ahora < minutos(t.hora_fin);
+    const sub = fr ? gruposDeFranja(fr).sort(cmpGrupo).map(nombreGrupo).join(' + ') : 'Sin refuerzo';
+    return '<button class="sem-t sem-l' + (fr ? ' ref' : '') + (estT ? ' e-' + estT : '') + (esAhora ? ' now' : '') + '" data-f="' + f.fecha + '" data-tramo="' + esc(t.id) + '" aria-pressed="' + (t.id === f.tramo_id) + '">' +
+      '<span class="dot"></span><b>' + esc(etiquetaTramo(t)) + '</b><small>' + esc(sub) + '</small><em>' + (estT === 'ok' ? 'Anotado' : estT === 'pend' ? 'Pendiente' : esAhora ? 'Ahora' : '') + '</em></button>';
+  }).join('') : '';
   const franjas = franjasDe(S.actor, f.fecha);
   const fr = franjas.find(x => x.tramo_id === f.tramo_id);
   const sel = gruposSel(f).filter(id => S.idx.grupo[id]).sort((a, b) => ordenGrupo(a) - ordenGrupo(b)), t = S.idx.tramo[f.tramo_id];
@@ -300,6 +312,7 @@ function pintarSesion() {
     '<div class="field-label"><span>Día · <b class="mes-lbl">' + esc(mesSemana(lunes)) + '</b></span><span class="hint">' + (f.fecha !== fechaPorDefecto() ? '<button class="linkbtn" id="irHoy">Hoy</button> · ' : '') + '<button class="linkbtn" id="otraFecha">' + (f.fecha === hoy ? 'Otra fecha' : relativa(f.fecha) + ' · cambiar') + '</button></span></div>' +
     '<div class="sem"><button class="arrow" data-sem="-7" aria-label="Semana anterior">' + IC.left + '</button>' + semana +
     '<button class="arrow" data-sem="7" aria-label="Semana siguiente"' + (sumaDias(lunes, 7) > hoy ? ' disabled style="opacity:.3"' : '') + '>' + IC.right + '</button></div>' +
+    (listaDia ? '<div class="sem-lista" role="group" aria-label="Tramos del día">' + listaDia + '</div>' : '') +
     (cerrado ? '<div class="banner" style="margin-top:14px">' + IC.info + '<span class="grow"><b>' + esc(motivoCerrado(f.fecha)) + '</b><br><small class="muted">Ese día no se anotan refuerzos.</small></span></div>' : '') +
     (cerrado ? '' : (f.id && f.docente_id === S.actor ? '<p class="sem-ya">Sesión ya anotada · <button class="linkbtn" id="otraSes">Añadir otra</button></p>' : '') +
     '<div class="divider"></div>' + ctx + listaGrupos +

@@ -242,10 +242,19 @@ svg { flex: none; }
 .sem-t[disabled] { opacity: .35; cursor: default; }
 .sem-cerr { font-size: 12px; color: var(--muted); text-align: center; padding: 10px 4px; border-radius: 10px; border: 1.5px dashed var(--line-2); }
 .sem-ya { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.sem-lista { display: none; }
 @media (max-width: 560px) {
-  .sem { gap: 3px; }
-  .sem-t { padding: 6px 5px; gap: 4px; font-size: 12px; }
-  .sem-t small { display: none; }
+  .sem { gap: 4px; }
+  .sem-col .sem-t, .sem-cerr { display: none; }
+  .sem-lista { display: grid; gap: 6px; margin-top: 12px; }
+  .sem-l { padding: 11px 14px; gap: 10px; font-size: 14.5px; border-radius: 14px; }
+  .sem-l b { flex: none; }
+  .sem-l small { flex: 1; font-size: 14px; display: block; }
+  .sem-l em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sem-l.e-pend em { color: var(--danger); }
+  .sem-l.e-ok em { color: var(--ok); }
+  .sem-l[aria-pressed="true"] em { color: inherit; opacity: .8; }
+  .sem-l .dot { width: 8px; height: 8px; }
 }
 
 /* Contexto de la sesión */
