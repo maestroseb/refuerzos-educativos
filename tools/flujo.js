@@ -13,17 +13,17 @@ const OUT = path.join(__dirname, 'out');
   await p.evaluate(() => localStorage.clear()); await p.reload();
   await p.addStyleTag({ content: '*,*::before,*::after{animation:none!important}' });
   await p.waitForSelector('#cSesion .pill'); await p.waitForFunction(() => S.d.sustituciones.length);
-  await p.click('.tramo[data-tramo="t1"]'); await p.waitForTimeout(200);
+  await p.click('.sem-lista .sem-t[data-tramo="t1"]'); await p.waitForTimeout(200);
   console.log('Banner sustitución:', (await p.textContent('#banner')).trim().slice(0, 90));
   await p.screenshot({ path: path.join(OUT, 'f0-sust.png'), fullPage: true });
   await p.click('#guardar'); await p.waitForTimeout(400);
   console.log('Tras anotar:', (await p.textContent('#banner')).trim().slice(0, 80));
-  await p.click('.tramo[data-tramo="t5"]');
+  await p.click('.sem-lista .sem-t[data-tramo="t5"]');
   // Si el tramo ya está anotado se abre en edición: se pide una sesión nueva.
   console.log('t5 abre en edición:', await p.evaluate(() => !!S.f.id), '· barra oculta sin cambios:', await p.$eval('#savebar', e => e.hidden));
   if (await p.$('#otraSes')) { await p.click('#otraSes'); await p.waitForTimeout(150); }
-  const pills = await p.$$('#cSesion [data-alu]');
-  await pills[0].click(); if (pills[1]) await pills[1].click();
+  const pills = p.locator('#cSesion [data-alu]');
+  await pills.nth(0).click(); if (await pills.count() > 1) await pills.nth(1).click();
   await p.click('[data-mat="Lengua"]');
   console.log('Barra oculta sin texto:', await p.$eval('#savebar', e => e.hidden));
   await p.click('#quick [data-s]');
