@@ -244,24 +244,40 @@ const firmaForm = f => JSON.stringify([!!f.gran, f.grupo_id, f.alumnos.slice().s
 function pintarSesion() {
   const f = S.f, c = $('#cSesion');
   const lunes = lunesDe(f.fecha), hoy = hoyIso();
-  let dias = '';
+  // Semana completa: cada día con sus tramos debajo, en columna (una línea por tramo).
+  const ahora = ahoraMin(), tLect = tramosLectivos();
+  let semana = '';
   for (let i = 0; i < 5; i++) {
-    const di = sumaDias(lunes, i), dd = deIso(di);
-    const has = franjasDe(S.actor, di).length > 0 && (di > hoy || enCurso(di)), est = estadoDia(S.actor, di);
-    dias += '<button class="day' + (has ? ' has' : '') + (est ? ' e-' + est : '') + (di === hoy ? ' today' : '') + '" data-fecha="' + di + '" aria-pressed="' + (di === f.fecha) + '"' + (di > hoy ? ' disabled' : '') +
+    const di = sumaDias(lunes, i), dd = deIso(di), futuro = di > hoy, abierto = enCurso(di);
+    const frs = franjasDe(S.actor, di), est = estadoDia(S.actor, di), has = frs.length > 0 && (futuro || abierto);
+    let col = '<button class="day' + (has ? ' has' : '') + (est ? ' e-' + est : '') + (di === hoy ? ' today' : '') + '" data-fecha="' + di + '" aria-pressed="' + (di === f.fecha) + '"' + (futuro ? ' disabled' : '') +
       ' aria-label="' + esc(fechaLarga(di)) + (est === 'pend' ? ', falta por anotar' : est === 'ok' ? ', completo' : has ? ', con refuerzo' : esFestivo(di) ? ', festivo' : '') + '"><small>' + DIA_CORTO[DIAS[i]] + '</small><b>' + dd.getDate() + '</b><span class="dot"></span></button>';
+    if (!abierto && !futuro) col += '<div class="sem-cerr">' + esc(esFestivo(di) ? 'Festivo' : 'Sin clase') + '</div>';
+    else col += tLect.map(t => {
+      const fr = frs.find(x => x.tramo_id === t.id), regs = registrosDe(S.actor, di, t.id);
+      const empezado = di < hoy || (di === hoy && minutos(t.hora_inicio) <= ahora);
+      const estT = regs.length ? 'ok' : fr && empezado && !futuro ? 'pend' : '';
+      const esAhora = di === hoy && minutos(t.hora_inicio) <= ahora && ahora < minutos(t.hora_fin);
+      const sub = fr ? gruposDeFranja(fr).sort(cmpGrupo).map(nombreGrupo).join('·') : '';
+      return '<button class="sem-t' + (fr ? ' ref' : '') + (estT ? ' e-' + estT : '') + (esAhora ? ' now' : '') + '" data-f="' + di + '" data-tramo="' + esc(t.id) + '" aria-pressed="' + (di === f.fecha && t.id === f.tramo_id) + '"' + (futuro ? ' disabled' : '') +
+        ' aria-label="' + esc(fechaLarga(di) + ', ' + etiquetaTramo(t) + (fr ? ', refuerzo en ' + sub : '') + (estT === 'ok' ? ', anotado' : estT === 'pend' ? ', falta por anotar' : '')) + '">' +
+        '<span class="dot"></span><b>' + esc(t.hora_inicio || t.etiqueta) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</button>';
+    }).join('');
+    semana += '<div class="sem-col">' + col + '</div>';
   }
-  const franjas = franjasDe(S.actor, f.fecha);
-  const ahora = ahoraMin();
-  const tramos = tramosLectivos().map(t => {
-    const fr = franjas.find(x => x.tramo_id === t.id);
-    const hecho = registrosDe(S.actor, f.fecha, t.id).length > 0;
+  // En móvil no caben cinco columnas de tramos: se ve la semana arriba y,
+  // debajo, los tramos del día elegido a todo lo ancho (uno por línea).
+  const fFut = f.fecha > hoy, fFrs = franjasDe(S.actor, f.fecha);
+  const listaDia = enCurso(f.fecha) || fFut ? tLect.map(t => {
+    const fr = fFrs.find(x => x.tramo_id === t.id), regs = registrosDe(S.actor, f.fecha, t.id);
+    const empezado = f.fecha < hoy || (f.fecha === hoy && minutos(t.hora_inicio) <= ahora);
+    const estT = regs.length ? 'ok' : fr && empezado ? 'pend' : '';
     const esAhora = f.fecha === hoy && minutos(t.hora_inicio) <= ahora && ahora < minutos(t.hora_fin);
-    const su = sustitucionEn(S.actor, f.fecha, t.id);
-    const sub = (fr ? gruposDeFranja(fr).sort(cmpGrupo).map(nombreGrupo).join(' · ') : '—') + (su ? ' · Sust.' : '');
-    return '<button class="tramo' + (fr ? ' ref' : '') + (esAhora ? ' now' : '') + '" data-tramo="' + esc(t.id) + '" aria-pressed="' + (t.id === f.tramo_id) + '" aria-label="' + esc(etiquetaTramo(t) + (fr ? ', refuerzo en ' + sub : '') + (hecho ? ', registrado' : '') + (esAhora ? ', ahora' : '')) + '">' +
-      '<b>' + esc(t.hora_inicio || t.etiqueta) + (hecho ? (registrosDe(S.actor, f.fecha, t.id).every(noHecha) ? ' <span aria-hidden="true" class="muted">–</span>' : ' <span aria-hidden="true" style="color:var(--ok)">✓</span>') : '') + '</b><small>' + esc(sub) + '</small></button>';
-  }).join('');
+    const sub = fr ? gruposDeFranja(fr).sort(cmpGrupo).map(nombreGrupo).join(' + ') : 'Sin refuerzo';
+    return '<button class="sem-t sem-l' + (fr ? ' ref' : '') + (estT ? ' e-' + estT : '') + (esAhora ? ' now' : '') + '" data-f="' + f.fecha + '" data-tramo="' + esc(t.id) + '" aria-pressed="' + (t.id === f.tramo_id) + '">' +
+      '<span class="dot"></span><b>' + esc(etiquetaTramo(t)) + '</b><small>' + esc(sub) + '</small><em>' + (estT === 'ok' ? 'Anotado' : estT === 'pend' ? 'Pendiente' : esAhora ? 'Ahora' : '') + '</em></button>';
+  }).join('') : '';
+  const franjas = franjasDe(S.actor, f.fecha);
   const fr = franjas.find(x => x.tramo_id === f.tramo_id);
   const sel = gruposSel(f).filter(id => S.idx.grupo[id]).sort((a, b) => ordenGrupo(a) - ordenGrupo(b)), t = S.idx.tramo[f.tramo_id];
   const g = S.idx.grupo[sel[0]], conjunto = sel.length > 1;
@@ -294,11 +310,11 @@ function pintarSesion() {
   const cerrado = diaCerrado();
   c.innerHTML =
     '<div class="field-label"><span>Día · <b class="mes-lbl">' + esc(mesSemana(lunes)) + '</b></span><span class="hint">' + (f.fecha !== fechaPorDefecto() ? '<button class="linkbtn" id="irHoy">Hoy</button> · ' : '') + '<button class="linkbtn" id="otraFecha">' + (f.fecha === hoy ? 'Otra fecha' : relativa(f.fecha) + ' · cambiar') + '</button></span></div>' +
-    '<div class="days"><button class="arrow" data-sem="-7" aria-label="Semana anterior">' + IC.left + '</button>' + dias +
+    '<div class="sem"><button class="arrow" data-sem="-7" aria-label="Semana anterior">' + IC.left + '</button>' + semana +
     '<button class="arrow" data-sem="7" aria-label="Semana siguiente"' + (sumaDias(lunes, 7) > hoy ? ' disabled style="opacity:.3"' : '') + '>' + IC.right + '</button></div>' +
+    (listaDia ? '<div class="sem-lista" role="group" aria-label="Tramos del día">' + listaDia + '</div>' : '') +
     (cerrado ? '<div class="banner" style="margin-top:14px">' + IC.info + '<span class="grow"><b>' + esc(motivoCerrado(f.fecha)) + '</b><br><small class="muted">Ese día no se anotan refuerzos.</small></span></div>' : '') +
-    (cerrado ? '' : '<div class="field-label mt"><span>Tramo</span><span class="hint">' + (f.id && f.docente_id === S.actor ? 'Ya anotada · <button class="linkbtn" id="otraSes">Añadir otra</button>' : franjas.length ? 'Marcados: tus refuerzos' : 'Sin refuerzos este día') + '</span></div>' +
-    '<div class="tramos" id="tramos" role="group" aria-label="Tramo horario">' + tramos + '</div>' +
+    (cerrado ? '' : (f.id && f.docente_id === S.actor ? '<p class="sem-ya">Sesión ya anotada · <button class="linkbtn" id="otraSes">Añadir otra</button></p>' : '') +
     '<div class="divider"></div>' + ctx + listaGrupos +
     '<div class="field-label' + (repite ? '' : ' mt') + '"><span>Alumnado</span><span class="hint"><span id="aluCount">' + resumenAlu() + '</span>' +
     (repite ? ' · <button class="linkbtn" id="cambiaGrupo" aria-expanded="false">Cambiar grupo</button>' : '') + '</span></div>' +
@@ -315,8 +331,8 @@ function pintarSesion() {
   });
   $('#otraFecha').onclick = () => elegirFecha(f.fecha);
   const ih = $('#irHoy'); if (ih) ih.onclick = () => cambiarFecha(fechaPorDefecto());
+  c.querySelectorAll('[data-tramo]').forEach(b => b.onclick = () => { if (b.dataset.f !== S.f.fecha) cambiarFecha(b.dataset.f); if (S.f.tramo_id !== b.dataset.tramo || S.f.fecha !== b.dataset.f) cambiarTramo(b.dataset.tramo); });
   if (cerrado) return;
-  c.querySelectorAll('[data-tramo]').forEach(b => b.onclick = () => cambiarTramo(b.dataset.tramo));
   const os = $('#otraSes'); if (os) os.onclick = () => { S.f = nuevoForm(f.fecha, f.tramo_id, true); S.f._actor = S.actor; pintarSesion(); pintarContenido(); pintarHist(); pintarBanner(); pintarSavebar(); };
   c.querySelectorAll('[data-grupo]').forEach(b => b.onclick = () => {
     const s = gruposSel(S.f), id = b.dataset.grupo, i = s.indexOf(id);
@@ -338,8 +354,6 @@ function pintarSesion() {
   const gg = $('#granGrupo');
   if (gg) gg.onclick = () => { S.f.gran = !S.f.gran; if (S.f.gran) { S.f.alumnos = []; S.f.extra = []; } pintarSesion(); pintarHist(); pintarSavebar(); guardarBorrador(); };
   pintarAhora(); pintarNext();
-  const tSel = c.querySelector('.tramo[aria-pressed="true"]');
-  if (tSel) requestAnimationFrame(() => { const tc = $('#tramos'); if (tc) tc.scrollLeft = Math.max(0, tSel.offsetLeft - tc.offsetLeft - 40); });
 }
 const resumenAlu = () => S.f.gran ? 'Todo el grupo' : S.f.alumnos.length ? S.f.alumnos.length + (S.f.alumnos.length === 1 ? ' seleccionado' : ' seleccionados') : 'Toca para seleccionar';
 
